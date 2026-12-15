@@ -212,3 +212,29 @@ save();route();addEventListener('load',()=>{$('#ld').style.opacity=0;setTimeout(
 </script>
 </body>
 </html>
+<style>
+footer{padding:30px 64px 100px!important}
+footer a{display:inline-flex!important;align-items:center;margin:5px 4px!important;padding:9px 18px;border-radius:30px;border:1px solid #5a4a28;color:#f0d58a!important;font-size:16px;font-weight:700}
+footer a[href*="wa.me"]{background:#25D366;color:#fff!important;border:0}
+footer a[href*="facebook"]{background:#1877F2;color:#fff!important;border:0}
+</style>
+<script>
+(function(){
+var map={"السعر عبر واتساب":"للطلب تواصل معنا","اسأل عن السعر":"اطلب الآن"};
+function fix(){
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+  while(n=w.nextNode()){
+    var t=n.nodeValue.trim();
+    if(map[t]){n.nodeValue=map[t];}
+  }
+  document.querySelectorAll('footer a[href*="wa.me"]').forEach(function(a){
+    if(a.textContent!=="اطلب عبر واتساب")a.textContent="اطلب عبر واتساب";
+  });
+  document.querySelectorAll('footer a[href*="facebook"]').forEach(function(a){
+    if(a.textContent!=="صفحتنا على فيسبوك")a.textContent="صفحتنا على فيسبوك";
+  });
+}
+new MutationObserver(fix).observe(document.body,{childList:true,subtree:true,characterData:true});
+fix();
+})();
+</script>
