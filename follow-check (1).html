@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>فحص المتابعة</title>
+<style>body{font-family:Tahoma,sans-serif;background:#080808;color:#F7F4ED;padding:16px;line-height:2;font-size:17px}
+button{width:100%;padding:16px;border:0;border-radius:30px;background:#C6A15B;font-size:18px;font-weight:800;margin:12px 0}
+div.r{border-bottom:1px solid #333;padding:4px 0;word-break:break-word}.ok{color:#6fd08c}.no{color:#ff8a8a}.in{color:#C6A15B}</style></head>
+<body><h2 style="color:#C6A15B">فحص المتابعة</h2>
+<button id="go">ابدأ الفحص</button><div id="out"></div>
+<script src="follow-config.js"></script>
+<script type="module">
+const out=document.getElementById('out');
+const log=(t,c)=>{const d=document.createElement('div');d.className='r '+c;d.textContent=t;out.appendChild(d)};
+document.getElementById('go').onclick=async()=>{
+ out.textContent='';
+ log('المتصفح: '+(navigator.userAgent.match(/(Chrome|Firefox|SamsungBrowser|EdgA|FBAN|Instagram|WhatsApp)[^ ;)]*/g)||['?']).join(' | '),'in');
+ log('الصفحة آمنة (https): '+(window.isSecureContext?'نعم':'لا'),window.isSecureContext?'ok':'no');
+ const c=window.FOLLOW_CONFIG;
+ log('ملف الإعدادات: '+(c&&c.firebase&&c.firebase.projectId?('تمام ('+c.firebase.projectId+')'):'مش موجود أو فاضي'),c&&c.firebase&&c.firebase.projectId?'ok':'no');
+ log('يدعم الإشعارات: '+(('Notification' in window)?'نعم':'لا'),('Notification' in window)?'ok':'no');
+ log('يدعم Service Worker: '+(('serviceWorker' in navigator)?'نعم':'لا'),('serviceWorker' in navigator)?'ok':'no');
+ if(!('Notification' in window))return;
+ log('حالة الإذن قبل الطلب: '+Notification.permission,'in');
+ let p; try{p=await Notification.requestPermission()}catch(e){log('خطأ في طلب الإذن: '+e.message,'no');return}
+ log('نتيجة طلب الإذن: '+p,p==='granted'?'ok':'no');
+ if(p!=='granted')return;
+ try{
+  const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  const F=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+  const M=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
+  log('تحميل Firebase: تمام','ok');
+  const app=A.initializeApp(c.firebase);
+  const base=location.href.replace(/[^\/]*$/,'');
+  const reg=await navigator.serviceWorker.register(base+'follow-sw.js',{scope:base+'follow-push-scope/'});
+  log('تسجيل Service Worker: تمام','ok');
+  log('حالة الـ Service Worker: '+((reg.active&&'active')||(reg.waiting&&'waiting')||(reg.installing&&'installing')||'?'),'in');
+  let t; try{t=await Promise.race([new Promise((_,j)=>setTimeout(()=>j(new Error('انتهى الوقت (30 ثانية) بدون رد')),30000)),M.getToken(M.getMessaging(app),{vapidKey:c.vapidKey,serviceWorkerRegistration:reg})]); log('الحصول على رمز الجهاز: '+(t?'تمام':'فاضي'),t?'ok':'no')}
+  catch(e){log('فشل رمز الجهاز: '+(e.code||'')+' '+e.message,'no');return}
+  const db=F.getFirestore(app);
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));
+  const id=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  try{await F.setDoc(F.doc(db,'followers',id),{token:t,platform:/android/i.test(navigator.userAgent)?'android':'web',createdAt:F.serverTimestamp(),lastSeen:F.serverTimestamp()});log('حفظ الاشتراك في قاعدة البيانات: تمام ✅','ok')}
+  catch(e){log('فشل الحفظ: '+(e.code||'')+' '+e.message,'no')}
+ }catch(e){log('خطأ: '+(e.code||'')+' '+e.message,'no')}
+};
+</script></body></html>
