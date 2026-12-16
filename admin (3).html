@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة التحكم | المستشار</title>
+<style>
+:root{--bk:#080808;--b2:#141414;--gd:#C6A15B;--iv:#F7F4ED;--gr:#9a968c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Cairo,Tahoma,sans-serif;background:var(--bk);color:var(--iv);line-height:1.7;padding:14px;max-width:700px;margin:auto}
+h1{color:var(--gd);font-size:22px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px}
+button,.b{font-family:inherit;border:0;border-radius:30px;padding:10px 18px;font-weight:800;font-size:15px;background:var(--gd);color:#000;cursor:pointer}
+.b2{background:none;border:1px solid var(--gd);color:var(--gd)}
+.rd{background:#b3261e;color:#fff}
+.row{display:flex;gap:10px;align-items:center;background:var(--b2);border:1px solid #2a2418;border-radius:12px;padding:10px;margin-bottom:10px}
+.row img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:#222}
+.row>div{flex:1;font-size:14px}.row small{color:var(--gr)}
+.row .a{display:flex;flex-direction:column;gap:6px;flex:none}.row .a button{padding:6px 12px;font-size:13px}
+label{display:block;margin:12px 0 4px;color:var(--gd);font-weight:600;font-size:14px}
+input,select,textarea{width:100%;background:var(--b2);color:var(--iv);border:1px solid #3a321f;border-radius:8px;padding:10px;font-family:inherit;font-size:16px}
+textarea{min-height:110px}
+.im{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.im div{position:relative;width:84px;height:84px}
+.im img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.im button{position:absolute;top:-6px;left:-6px;width:26px;height:26px;padding:0;border-radius:50%;background:#b3261e;color:#fff}
+.ck{display:flex;gap:8px;align-items:center;margin-top:12px}.ck input{width:auto}
+.em{text-align:center;color:var(--gr);padding:40px 0}
+.hint{color:var(--gr);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var R='egy-webapps/ELMOSTSHAR-',API='https://api.github.com/repos/'+R+'/contents/';
+var CATS={men:'الساعات الرجالي',sun:'النظارات الشمسية',acc:'الإكسسوارات',gifts:'المحافظ والهدايا'};
+var T=localStorage.getItem('tk')||'',P=[],sha=null,ed=null,isNew=false,pf=[];
+function H(){return{Authorization:'Bearer '+T,Accept:'application/vnd.github+json'}}
+function $(s){return document.querySelector(s)}
+function e(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function b64(s){return btoa(unescape(encodeURIComponent(s)))}
+async function load(){
+  var r=await fetch(API+'products.json?ref=main&t='+Date.now(),{headers:H()});
+  if(r.status==404){P=[];sha=null;return}
+  if(!r.ok)throw new Error(r.status);
+  var j=await r.json();sha=j.sha;
+  P=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))) ).products||[];
+}
+async function save(){
+  var r=await fetch(API+'products.json',{method:'PUT',headers:H(),body:JSON.stringify({message:'update products',content:b64(JSON.stringify({products:P},null,1)),sha:sha||undefined,branch:'main'})});
+  if(!r.ok)throw new Error(r.status);
+  sha=(await r.json()).content.sha;
+}
+function rs(f){return new Promise(function(ok,no){
+  var bad=new Error('الصورة دي مش مدعومة أو الموبايل مش قادر يقراها. خد لها لقطة شاشة وارفع اللقطة');
+  function draw(i,w,h){var s=Math.min(1,900/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.75).split(',')[1])}
+  var u=URL.createObjectURL(f),i=new Image();
+  i.onload=function(){draw(i,i.naturalWidth,i.naturalHeight);URL.revokeObjectURL(u)};
+  i.onerror=function(){
+    if(window.createImageBitmap){createImageBitmap(f).then(function(b){draw(b,b.width,b.height)}).catch(function(){no(bad)})}
+    else no(bad);
+  };
+  i.src=u;
+})}
+async function up(b,n){
+  var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},60000),r;
+  try{r=await fetch(API+'images/'+n,{method:'PUT',signal:ac.signal,headers:H(),body:JSON.stringify({message:'image',content:b,branch:'main'})})}
+  catch(x){throw new Error('النت ضعيف أو الرفع أخد وقت طويل، جرّب تاني')}
+  finally{clearTimeout(tm)}
+  if(!r.ok)throw new Error('الصورة '+r.status);
+  return 'images/'+n;
+}
+function view(){
+  var a=$('#app');
+  if(!T){
+    a.innerHTML='<h1>لوحة التحكم</h1><label>المفتاح الخاص (Token)</label><input id="tk" type="password" placeholder="الصق المفتاح هنا"><p class="hint">بيتحفظ على موبايلك بس.</p><br><button onclick="login()">دخول</button>';
+    return;
+  }
+  if(!ed){
+    var h='<div class="top"><h1>منتجاتي ('+P.length+')</h1><div><button onclick="nw()">+ منتج جديد</button> <button class="b2" onclick="out()">خروج</button></div></div>';
+    if(!P.length)h+='<div class="em">مفيش منتجات لسه. اضغط "منتج جديد" وابدأ.</div>';
+    P.forEach(function(p,i){
+      h+='<div class="row"><img src="'+e((p.images||[])[0]||'')+'" alt=""><div><b>'+e(p.name)+'</b><br><small>'+e(p.code)+' · '+e(CATS[p.cat]||p.cat||'')+' · '+(p.price?e(p.price)+' ج.م':'بدون سعر')+(p.available===false?' · مخفي':'')+'</small></div><div class="a"><button onclick="edit('+i+')">تعديل</button><button class="b2" onclick="tg('+i+')">'+(p.available===false?'إظهار':'إخفاء')+'</button><button class="rd" onclick="del('+i+')">مسح</button></div></div>';
+    });
+    a.innerHTML=h;return;
+  }
+  var f=ed,o='';
+  var cs=cats();
+  for(var k in cs)o+='<option value="'+e(k)+'"'+(f.cat===k?' selected':'')+'>'+e(cs[k])+'</option>';
+  o+='<option value="__new">+ قسم جديد...</option>';
+  var im='';
+  f.images.forEach(function(s,i){im+='<div><img src="'+e(s)+'"><button onclick="ri('+i+')">×</button></div>'});
+  pf.forEach(function(x,i){im+='<div><img src="'+x.u+'"><button onclick="rp('+i+')">×</button></div>'});
+  a.innerHTML='<div class="top"><h1>'+(isNew?'منتج جديد':'تعديل المنتج')+'</h1><button class="b2" onclick="cancel()">رجوع</button></div>'+
+  '<label>اسم المنتج</label><input id="n" value="'+e(f.name)+'">'+
+  '<label>الكود</label><input id="c" value="'+e(f.code)+'">'+
+  '<label>القسم</label><select id="g" onchange="cg(this)">'+o+'</select>'+
+  '<label>السعر (ج.م) - سيبه فاضي لو بالسؤال</label><input id="p" inputmode="numeric" value="'+e(f.price)+'">'+
+  '<label>السعر قبل الخصم (اختياري)</label><input id="d" inputmode="numeric" value="'+e(f.old)+'">'+
+  '<label>الوصف والتفاصيل</label><textarea id="s">'+e(f.desc)+'</textarea>'+
+  '<label>الألوان (افصل بينهم بفاصلة)</label><input id="l" value="'+e((f.colors||[]).join('، '))+'" placeholder="ذهبي، فضي، أسود">'+
+  '<div class="ck"><input type="checkbox" id="w"'+(f.isNew?' checked':'')+'><span>علامة "جديد"</span></div>'+
+  '<label>الصور</label><div class="im">'+im+'</div><input id="fl" type="file" accept="image/*" multiple onchange="addf(this)">'+
+  '<br><br><button id="sv" onclick="sv()">حفظ</button>';
+}
+function cats(){
+  var c={};for(var k in CATS)c[k]=CATS[k];
+  P.forEach(function(p){if(p.cat&&!c[p.cat])c[p.cat]=p.cat});
+  if(ed&&ed.cat&&!c[ed.cat])c[ed.cat]=ed.cat;
+  return c;
+}
+function cg(s){
+  if(s.value!=='__new')return;
+  cap();
+  var n=prompt('اكتب اسم القسم الجديد');
+  if(n&&n.trim())ed.cat=n.trim();
+  view();
+}
+function cap(){
+  if(!$('#n'))return;
+  var v=$('#g').value;if(v!=='__new')ed.cat=v;
+  ed.name=$('#n').value;ed.code=$('#c').value;ed.price=$('#p').value.trim();ed.old=$('#d').value.trim();
+  ed.desc=$('#s').value;ed.colors=$('#l').value.split(/[,،]/).map(function(x){return x.trim()}).filter(Boolean);ed.isNew=$('#w').checked;
+}
+async function addf(inp){
+  cap();
+  var fs=Array.prototype.slice.call(inp.files);inp.value='';
+  for(var k=0;k<fs.length;k++){
+    try{var b=await rs(fs[k]);pf.push({b:b,u:'data:image/jpeg;base64,'+b})}
+    catch(x){alert(x.message)}
+  }
+  view();
+}
+function ri(i){cap();ed.images.splice(i,1);view()}
+function rp(i){cap();pf.splice(i,1);view()}
+function nw(){isNew=true;pf=[];ed={id:Date.now().toString(36),code:'MS-'+String(P.length+1).padStart(3,'0'),name:'',cat:'men',price:'',old:'',desc:'',colors:[],images:[],isNew:false,available:true};view()}
+function edit(i){isNew=false;pf=[];ed=JSON.parse(JSON.stringify(P[i]));ed.images=ed.images||[];view()}
+function cancel(){ed=null;pf=[];view()}
+async function sv(){
+  cap();
+  if(!ed.name.trim()){alert('اكتب اسم المنتج');return}
+  var b=$('#sv');b.disabled=true;b.textContent='جاري الحفظ...';
+  try{
+    for(var i=0;i<pf.length;i++){b.textContent='جاري رفع صورة '+(i+1)+' من '+pf.length+'...';ed.images.push(await up(pf[i].b,Date.now()+'_'+i+'.jpg'))}
+    if(isNew)P.unshift(ed);else{for(var j=0;j<P.length;j++)if(P[j].id===ed.id)P[j]=ed}
+    await save();
+    ed=null;pf=[];view();alert('تم الحفظ ✅ الموقع هيتحدث بعد دقيقة تقريبًا');
+  }catch(x){alert('حصل خطأ: '+x.message);b.disabled=false;b.textContent='حفظ'}
+}
+async function tg(i){P[i].available=P[i].available===false;try{await save()}catch(x){alert('حصل خطأ')}view()}
+async function del(i){if(!confirm('تمسح "'+P[i].name+'"؟'))return;var o=P.splice(i,1)[0];try{await save()}catch(x){P.splice(i,0,o);alert('حصل خطأ')}view()}
+async function login(){
+  T=$('#tk').value.trim();if(!T)return;
+  try{await load();localStorage.setItem('tk',T);view()}catch(x){T='';alert('المفتاح غلط أو مش مسموح له يعدل على المشروع')}
+}
+function out(){localStorage.removeItem('tk');T='';view()}
+(async function(){if(T){try{await load()}catch(x){T='';localStorage.removeItem('tk')}}view()})();
+</script>
+</body>
+</html>
