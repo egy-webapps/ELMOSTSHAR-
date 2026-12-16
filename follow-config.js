@@ -1,4 +1,5 @@
-window.FOLLOW_CONFIG = {
+// إعدادات Firebase لنظام المتابعة والإشعارات (إعدادات عامة، مسموح تظهر في الموقع)
+self.FOLLOW_CONFIG = {
   firebase: {
     apiKey: "AIzaSyCnP1IOZYGh5VEbVbCNBadxfO0iLuOSC-0",
     authDomain: "almostashar-5b22d.firebaseapp.com",
