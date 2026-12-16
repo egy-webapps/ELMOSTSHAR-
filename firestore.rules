@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // المتابعين: أي زائر يسجّل جهازه فقط. معرف المستند = SHA-256 للتوكن => بدون تكرار.
+    // القراءة ممنوعة للجميع (السيرفر الآمن بيقرأ عن طريق Admin SDK).
+    match /followers/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['token','platform','createdAt','lastSeen'])
+                    && request.resource.data.token is string
+                    && request.resource.data.token.size() > 50
+                    && request.resource.data.token.size() < 400
+                    && request.resource.data.platform in ['ios','android','web'];
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen','createdAt']);
+      allow delete: if true;
+      allow read: if false;
+    }
+
+    // الإشعارات: مفيش وصول من المتصفح خالص
+    match /notifications/{id} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>إدارة المتابعين والإشعارات | المستشار</title>
+<style>
+:root{--gold:#C6A15B;--ivory:#F7F4ED}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Cairo,Tahoma,sans-serif;background:#080808;color:var(--ivory);padding:14px;max-width:700px;margin:auto;line-height:1.7}
+h1{color:var(--gold);font-size:22px;margin:8px 0 14px}
+h2{color:var(--gold);font-size:17px;margin-bottom:10px}
+.box{border:1px solid rgba(198,161,91,.4);border-radius:14px;padding:14px;margin-bottom:14px;background:#141414}
+input,select,textarea{width:100%;padding:11px;margin:5px 0 10px;border-radius:8px;border:1px solid #3a321f;background:#141414;color:var(--ivory);font-family:inherit;font-size:16px}
+label{font-size:14px;color:var(--gold);font-weight:600}
+button{width:100%;padding:13px;border:0;border-radius:30px;font-family:inherit;font-size:16px;font-weight:800;background:var(--gold);color:#000;cursor:pointer}
+button.sec{background:none;border:1px solid var(--gold);color:var(--gold);margin-top:8px}
+button:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stat{text-align:center;border:1px solid #2a2418;border-radius:10px;padding:10px 2px}
+.stat b{display:block;font-size:24px;color:var(--gold)}.stat span{font-size:12px;color:#9a968c}
+.log{border-bottom:1px solid #2a2a2a;padding:9px 0;font-size:14px}.log:last-child{border:0}
+.tag{display:inline-block;padding:0 10px;border-radius:20px;font-size:12px;margin-inline-start:6px;background:#333}
+.done{background:#1a5a2a}.failed{background:#5a1a1a}.sending,.pending{background:#5a4a1a}
+.hint{font-size:13px;color:#9a968c}
+.back{display:block;text-align:center;margin:14px 0;color:var(--gold)}
+</style>
+</head>
+<body>
+<h1>إدارة المتابعين والإشعارات</h1>
+
+<div id="loginBox" class="box" style="display:none">
+  <h2>دخول الأدمن</h2>
+  <label>المفتاح الخاص (Token)</label>
+  <input id="tk" type="password" placeholder="الصق نفس المفتاح بتاع لوحة التحكم">
+  <p class="hint">نفس مفتاح لوحة المنتجات. لو دخلت اللوحة قبل كده على نفس الموبايل مش هيطلبه.</p><br>
+  <button id="loginBtn">دخول</button>
+</div>
+
+<div id="app" style="display:none">
+  <div class="box">
+    <h2>الإحصائيات (حقيقية)</h2>
+    <div class="stats">
+      <div class="stat"><b id="sF">…</b><span>إجمالي المتابعين</span></div>
+      <div class="stat"><b id="sA">…</b><span>أجهزة نشطة (30 يوم)</span></div>
+      <div class="stat"><b id="sS">…</b><span>إشعارات مرسلة</span></div>
+    </div>
+    <p class="hint" id="upd" style="margin-top:8px"></p>
+  </div>
+
+  <div class="box">
+    <h2>إرسال إشعار لكل المتابعين</h2>
+    <label>نوع الإشعار</label>
+    <select id="type">
+      <option value="product">منتج جديد</option>
+      <option value="watch">ساعة جديدة</option>
+      <option value="glasses">نظارة جديدة</option>
+      <option value="accessory">إكسسوارات جديدة</option>
+      <option value="offer">خصم / عرض خاص</option>
+      <option value="manual">إشعار يدوي</option>
+    </select>
+    <label>العنوان</label><input id="title" maxlength="60">
+    <label>المحتوى</label><textarea id="body" rows="3" maxlength="180"></textarea>
+    <label>الرابط عند الضغط (اختياري)</label>
+    <input id="url" dir="ltr" placeholder="#/products">
+    <button id="sendBtn">إرسال الإشعار</button>
+    <p class="hint" style="margin-top:8px">بيتبعت خلال دقيقة أو اتنين. الحالة بتظهر في السجل.</p>
+  </div>
+
+  <div class="box">
+    <h2>سجل الإشعارات</h2>
+    <div id="logs">…</div>
+    <button class="sec" id="refreshBtn">تحديث</button>
+  </div>
+  <button class="sec" id="logoutBtn">خروج</button>
+</div>
+<a class="back" href="admin.html">← لوحة المنتجات</a>
+
+<script>
+var R='egy-webapps/ELMOSTSHAR-', SITE='https://egy-webapps.github.io/ELMOSTSHAR-/';
+var T=localStorage.getItem('tk')||'';
+function $(s){return document.getElementById(s)}
+function H(){return{Authorization:'Bearer '+T,Accept:'application/vnd.github+json'}}
+function b64(s){return btoa(unescape(encodeURIComponent(s)))}
+var presets={product:['وصل جديد المستشار! ✨','وصلت منتجات جديدة إلى متجر المستشار، اكتشف أحدث الساعات والنظارات الآن.'],
+watch:['ساعة جديدة وصلت ⌚','وصلت ساعة جديدة إلى متجر المستشار، شوفها الآن.'],
+glasses:['نظارة جديدة وصلت 🕶️','وصلت نظارات جديدة إلى متجر المستشار، اكتشفها الآن.'],
+accessory:['إكسسوارات جديدة وصلت ✨','وصلت إكسسوارات جديدة إلى متجر المستشار، اطلع عليها.'],
+offer:['عرض خاص من المستشار 🔥','خصومات جديدة على الساعات والنظارات، لفترة محدودة.'],manual:['','']};
+function preset(){var p=presets[$('type').value];$('title').value=p[0];$('body').value=p[1]}
+$('type').onchange=preset;preset();
+
+function view(){var ok=!!T;$('loginBox').style.display=ok?'none':'block';$('app').style.display=ok?'block':'none';if(ok)load()}
+$('loginBtn').onclick=async function(){
+  T=$('tk').value.trim();if(!T)return;
+  try{var r=await fetch('https://api.github.com/repos/'+R,{headers:H()});var j=await r.json();
+    if(!r.ok||!j.permissions||!j.permissions.push)throw 0;
+    localStorage.setItem('tk',T);view()}
+  catch(e){T='';alert('المفتاح غلط أو مش مسموح له يعدل على المشروع')}
+};
+$('logoutBtn').onclick=function(){localStorage.removeItem('tk');T='';view()};
+$('refreshBtn').onclick=load;
+
+async function load(){
+  try{
+    var r=await fetch('notify-stats.json?t='+Date.now());
+    if(!r.ok)throw 0;
+    var s=await r.json();
+    $('sF').textContent=s.followers;$('sA').textContent=s.active;$('sS').textContent=s.notificationsSent;
+    $('upd').textContent='آخر تحديث: '+new Date(s.updatedAt).toLocaleString('ar-EG');
+    var L=$('logs');L.textContent='';
+    if(!s.log.length){L.textContent='لا توجد إشعارات سابقة.'}
+    var st={pending:'بالانتظار',sending:'جاري الإرسال',done:'تم',failed:'فشل'};
+    s.log.forEach(function(n){
+      var d=document.createElement('div');d.className='log';
+      var b=document.createElement('b');b.textContent=n.title;
+      var t=document.createElement('span');t.className='tag '+n.status;t.textContent=st[n.status]||n.status;
+      var sm=document.createElement('small');sm.textContent='نجح: '+n.sent+' — فشل: '+n.failed+(n.at?' — '+new Date(n.at).toLocaleString('ar-EG'):'');
+      d.appendChild(b);d.appendChild(t);d.appendChild(document.createElement('br'));d.appendChild(sm);L.appendChild(d);
+    });
+  }catch(e){
+    $('sF').textContent='—';$('sA').textContent='—';$('sS').textContent='—';
+    $('logs').textContent='لسه مفيش إحصائيات. بتظهر بعد أول تشغيل للسيرفر (تبويب Actions على GitHub).';
+  }
+}
+
+$('sendBtn').onclick=async function(){
+  var title=$('title').value.trim(),body=$('body').value.trim(),url=$('url').value.trim();
+  if(!title||!body){alert('اكتب العنوان والمحتوى');return}
+  if(!url)url=SITE;else if(!/^https?:\/\//i.test(url))url=SITE+url.replace(/^\/+/,'');
+  if(url.indexOf(SITE)!==0){alert('الرابط لازم يكون داخل موقع المتجر');return}
+  if(!confirm('إرسال الإشعار لكل المتابعين؟'))return;
+  var b=$('sendBtn');b.disabled=true;
+  try{
+    var name=Date.now()+'_manual';
+    var r=await fetch('https://api.github.com/repos/'+R+'/contents/notify-queue/'+name+'.json',{method:'PUT',headers:H(),
+      body:JSON.stringify({message:'notify',content:b64(JSON.stringify({title:title,body:body,url:url,type:$('type').value})),branch:'main'})});
+    if(!r.ok)throw new Error(r.status);
+    alert('تم تجهيز الإشعار ✅ هيوصل خلال دقيقة أو اتنين.');
+  }catch(e){alert('حصل خطأ: '+e.message)}
+  b.disabled=false;
+};
+view();
+</script>
+</body>
+</html>

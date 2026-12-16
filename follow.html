@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تابع المستشار | AL MOSTASHAR</title>
+<meta name="description" content="تابع متجر المستشار واستقبل إشعارات فورية عند وصول أحدث الساعات والنظارات والعروض.">
+<meta name="theme-color" content="#080808">
+<link rel="manifest" href="follow-manifest.json">
+<link rel="icon" href="follow-icon-192.png">
+<link rel="apple-touch-icon" href="follow-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--black:#080808;--gold:#C6A15B;--ivory:#F7F4ED;--grey:#8a8a8a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:radial-gradient(circle at top,#1a1507,#080808 60%);color:var(--ivory);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{max-width:460px;width:100%;text-align:center;border:1px solid rgba(198,161,91,.45);border-radius:22px;padding:34px 22px;background:linear-gradient(160deg,#121212,#080808);box-shadow:0 0 40px rgba(198,161,91,.12)}
+.logo{width:96px;height:96px;border-radius:50%;border:2px solid var(--gold);margin:0 auto 14px;display:block;object-fit:cover}
+.brand{color:var(--gold);font-weight:800;font-size:26px}
+.brand small{display:block;letter-spacing:4px;font-size:12px;font-weight:400;color:var(--grey)}
+h1{font-size:21px;margin:22px 0 10px;font-weight:800}
+p.desc{color:#cfc9bb;line-height:1.9;font-size:15px}
+.btn{display:block;width:100%;margin-top:22px;padding:16px;border:0;border-radius:14px;font-family:inherit;font-size:18px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#e6c98a,#C6A15B,#a8803c);color:#080808}
+.btn:disabled{opacity:.6}
+.btn.off{background:transparent;color:var(--gold);border:1px solid var(--gold);font-size:15px;padding:12px;margin-top:12px}
+.note{font-size:13px;color:var(--grey);margin-top:12px}
+#msg{margin-top:16px;padding:12px;border-radius:12px;font-size:14px;line-height:1.7;display:none}
+#msg.ok{display:block;background:rgba(60,160,90,.15);border:1px solid #3ca05a}
+#msg.err{display:block;background:rgba(200,60,60,.15);border:1px solid #c83c3c}
+#msg.info{display:block;background:rgba(198,161,91,.12);border:1px solid var(--gold)}
+.back{display:inline-block;margin-top:22px;color:var(--gold);text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">المستشار<small>AL MOSTASHAR</small></div>
+  <h1>خليك دايمًا أول واحد يعرف جديدنا ✨</h1>
+  <p class="desc">تابع متجر المستشار واستقبل إشعارات فورية عند وصول أحدث الساعات والنظارات والعروض الحصرية.</p>
+  <button class="btn" id="followBtn">🔔 تابعنا الآن</button>
+  <button class="btn off" id="unfollowBtn" style="display:none">إلغاء المتابعة</button>
+  <p class="note">متابعة مجانية بدون تسجيل أو إدخال رقم هاتف.</p>
+  <div id="msg"></div>
+  <a class="back" href="./">← الرجوع للمتجر</a>
+</main>
+
+<script src="follow-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getMessaging, getToken, deleteToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+const cfg = window.FOLLOW_CONFIG || {};
+const $ = (id) => document.getElementById(id);
+const followBtn = $('followBtn'), unfollowBtn = $('unfollowBtn'), msg = $('msg');
+const show = (t, c) => { msg.className = c; msg.textContent = t; };
+const configured = cfg.firebase && cfg.firebase.apiKey && !cfg.firebase.apiKey.includes('ضع_');
+
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+async function sha256(s){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function setState(following){
+  followBtn.style.display = following ? 'none' : 'block';
+  unfollowBtn.style.display = following ? 'block' : 'none';
+}
+
+(async function main(){
+  if (!configured){ show('النظام لسه محتاج إعدادات Firebase (follow-config.js). اتبع README-FOLLOW.md.', 'err'); followBtn.disabled = true; return; }
+  if (isIOS && !isStandalone){ show('في iPhone: افتح الموقع في Safari، اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتحه من الأيقونة وبعدها اضغط تابعنا.', 'info'); }
+  if (!(await isSupported()) || !('serviceWorker' in navigator) || !('Notification' in window)){
+    if (!(isIOS && !isStandalone)) show('المتصفح ده مش بيدعم الإشعارات. جرب Google Chrome على الأندرويد.', 'err');
+    followBtn.disabled = true; return;
+  }
+
+  const app = initializeApp(cfg.firebase);
+  const db = getFirestore(app);
+  const messaging = getMessaging(app);
+  const reg = await navigator.serviceWorker.register('./follow-sw.js', { scope: './follow-push-scope/' });
+
+  async function currentToken(){
+    return getToken(messaging, { vapidKey: cfg.vapidKey, serviceWorkerRegistration: reg });
+  }
+
+  // لو المستخدم مشترك بالفعل
+  if (Notification.permission === 'granted' && localStorage.getItem('almostashar_following') === '1'){
+    try {
+      const t = await currentToken();
+      if (t){ setState(true); show('أنت متابع المتجر ✅ وهتوصلك الإشعارات.', 'ok');
+        updateDoc(doc(db,'followers', await sha256(t)), { lastSeen: serverTimestamp() }).catch(()=>{}); }
+    } catch(e){}
+  }
+
+  onMessage(messaging, (p) => {
+    const d = p.data || {};
+    show('🔔 ' + (d.title||'') + ' — ' + (d.body||''), 'info');
+  });
+
+  followBtn.onclick = async () => {
+    followBtn.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted'){
+        show('لم يتم تفعيل الإشعارات لأنك لم توافق على الإذن. ممكن تفعّلها من إعدادات المتصفح للموقع وتجرب تاني.', 'err'); return;
+      }
+      const token = await currentToken();
+      if (!token) throw new Error('no token');
+      const id = await sha256(token);              // نفس الجهاز = نفس المعرف => مفيش تكرار
+      await setDoc(doc(db,'followers', id), {
+        token, platform: isIOS ? 'ios' : (/android/i.test(navigator.userAgent) ? 'android' : 'web'),
+        createdAt: serverTimestamp(), lastSeen: serverTimestamp()
+      });
+      localStorage.setItem('almostashar_following','1');
+      setState(true);
+      show('تم تفعيل المتابعة بنجاح ✅ هتوصلك إشعارات الجديد والعروض.', 'ok');
+    } catch(e){
+      console.error(e);
+      show('حصلت مشكلة ولم يتم تفعيل المتابعة. تأكد من اتصال الإنترنت وجرب تاني.', 'err');
+    } finally { followBtn.disabled = false; }
+  };
+
+  unfollowBtn.onclick = async () => {
+    unfollowBtn.disabled = true;
+    try {
+      const t = await currentToken();
+      if (t) await deleteDoc(doc(db,'followers', await sha256(t)));
+      await deleteToken(messaging).catch(()=>{});
+      localStorage.removeItem('almostashar_following');
+      setState(false);
+      show('تم إلغاء المتابعة. مش هتوصلك إشعارات.', 'info');
+    } catch(e){ console.error(e); show('تعذر إلغاء المتابعة الآن، جرب تاني.', 'err'); }
+    finally { unfollowBtn.disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>
