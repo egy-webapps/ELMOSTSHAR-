@@ -1,21 +1,3 @@
 {
- "products": [
-  {
-   "id": "mxpll04m",
-   "code": "MS-001",
-   "name": "ساعه",
-   "cat": "men",
-   "price": "",
-   "old": "",
-   "desc": "ساعه هومر ضد الماء ممتازه للنقل والاستيراد الداخلي والخارجي",
-   "colors": [
-    "ذهبي"
-   ],
-   "images": [
-    "images/1797393382823_0.jpg"
-   ],
-   "isNew": false,
-   "available": true
-  }
- ]
+ "products": []
 }
